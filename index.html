@@ -13,16 +13,6 @@
 <body>
   <div id="splash" aria-hidden="true"></div>
 
-  <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
-    <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
-    </svg>
-    <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-    </svg>
-  </button>
-
   <main>
     <p class="name fade d1">Ilya Safonov</p>
     <p class="role fade d2">Principal Engineer</p>
@@ -53,6 +43,14 @@
 
       <div class="project">
         <div class="project-header">
+          <a class="project-name" href="/life-map/">Map of a good life</a>
+          <span class="project-year">2026</span>
+        </div>
+        <p class="project-desc">Flashcards for kids in Russian and English: how much effort a thing takes, and how much better it makes life.</p>
+      </div>
+
+      <div class="project">
+        <div class="project-header">
           <span class="project-name">Mental health</span>
           <span class="project-year">2024 – now</span>
         </div>
@@ -76,14 +74,6 @@
       </div>
     </div>
   </main>
-
-  <button class="a11y-btn" id="a11yBtn" aria-label="Enable accessibility mode" aria-pressed="false" title="Accessibility: high contrast + reduce motion">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="4" r="1.5" fill="currentColor" stroke="none"/>
-      <path d="M9 9h6M12 9v7M9 21l3-5 3 5"/>
-      <line class="strike" x1="3" y1="3" x2="21" y2="21" stroke-width="1.5"/>
-    </svg>
-  </button>
 
   <script src="js/main.js"></script>
 </body>

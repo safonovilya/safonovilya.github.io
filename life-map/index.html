@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта крутой жизни</title>
+<meta name="description" content="Детские карточки на русском и английском: крупная фраза о жизни и точка на графике «сколько усилий — насколько меняет жизнь». Карточки выпадают случайно, есть режим угадайки.">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/main.js"></script>
+<style>
+/* Only what this page alone has; the rest is the design system */
+.phrase{height:128px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.phrase p:first-child{font-size:var(--fs-display);font-weight:var(--fw-strong);line-height:1.15;text-wrap:balance}
+.phrase p+p{font-size:var(--fs-body);line-height:1.35;color:var(--muted);text-wrap:balance}
+.status{margin-bottom:12px}
+.axis{display:flex;justify-content:space-between;font-size:var(--fs-label);line-height:15px;color:var(--muted)}
+.axis.top{justify-content:center;margin:8px 0 4px}
+.axis.bottom{margin:4px 0 8px}
+.map{position:relative;height:clamp(190px,calc(100svh - 374px),340px);display:grid;grid-template:1fr 1fr/1fr 1fr;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.map button{font-family:inherit;font-size:var(--fs-label);font-weight:var(--fw-strong);line-height:1;color:var(--muted);background:none;border:0 solid var(--subtle);padding:16px 4px;display:flex;justify-content:center;align-items:flex-start;transition:background-color .3s ease}
+.map button:nth-of-type(odd){border-right-width:1px}
+.map button:nth-of-type(-n+2){border-bottom-width:1px}
+.map button:nth-of-type(n+3){align-items:flex-end}
+.map button:enabled{cursor:pointer;color:var(--text)}
+.map .on{color:var(--text);background:var(--tint-good)}
+.map .on:nth-of-type(n+3){background:var(--tint-bad)}
+.map .miss{color:var(--text);text-decoration:line-through}
+.map button:focus-visible{outline-offset:-4px}
+.pin{position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px;border-radius:50%;display:grid;place-items:center;font-size:20px;line-height:1;background:var(--bg);border:1.5px solid var(--text);pointer-events:none;transition:transform .6s ease-out}
+.pin[hidden]{display:none}
+.pin.better{border-color:var(--border);transition:none}
+.map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body class="play">
+<header class="app-bar">
+  <a href="/" aria-label="Ilya Safonov, home" lang="en">←</a>
+  <h1>Карта крутой жизни</h1>
+</header>
+
+<main>
+  <div class="phrase" aria-live="polite" aria-atomic="true"><p id="ru"></p><p id="en" lang="en"></p></div>
+
+  <div class="axis top">↑ лучше</div>
+  <div class="map" id="map" role="group" aria-label="Карта: сколько усилий и насколько лучше жизнь">
+    <button type="button" disabled>Легко и круто</button><button type="button" disabled>Стоит стараться</button>
+    <button type="button" disabled>Мелкие дырки</button><button type="button" disabled>Дорогая ошибка</button>
+    <svg aria-hidden="true"><line id="line" stroke="var(--text)" stroke-width="1.5"/></svg>
+    <span class="pin better" id="better" aria-hidden="true" hidden></span>
+    <span class="pin" id="pin" aria-hidden="true"></span>
+  </div>
+  <div class="axis bottom"><span>← легче</span><span>труднее →</span></div>
+
+  <p class="status" id="status" role="status"></p>
+  <div class="controls">
+    <button type="button" class="btn-quiet" id="auto" aria-pressed="false">Само</button>
+    <button type="button" class="btn" id="next">Ещё!</button>
+    <button type="button" class="btn-quiet" id="game" aria-pressed="false">Угадайка</button>
+  </div>
+</main>
+
+<footer class="app-end">
+  <p class="note">По мотивам графика «What actually upgrades a man’s life», @MaxTorchbearer. Адаптировано для детей, положение точек примерное.</p>
+</footer>
+
+<script>
+// [emoji, ru, en, x, y] — x,y в координатах исходного графика
+const C=[
+["👴","Записать истории бабушки и дедушки","Record your grandparents' stories",250,176],
+["🛏️","Тёмная тихая комната для сна","A dark, quiet bedroom",401,217],
+["💬","Честно сказать, что тебя расстроило","Say what actually bothered you",558,231],
+["🌅","Утро без спешки","A morning without rushing",226,285],
+["🍳","Приготовить ужин из того, что есть","Make dinner from what's in the fridge",503,269],
+["🗣️","Расспросить человека о том, что он любит","Get people talking about what they love",383,299],
+["🏘️","Знать своих соседей","Know your neighbours",108,314],
+["🚌","Маленькое путешествие раз в месяц","A day trip every month",174,345],
+["💃","Танцевать и не стесняться","Dance without feeling shy",361,362],
+["🤝","Познакомить тех, кому стоит дружить","Introduce people who should meet",172,424],
+["🎟️","Позвать того, кто свободен","Make plans with whoever's free",515,341],
+["📔","Сделать фотокнигу своего года","Make a photo book of your year",522,404],
+["🪟","Стол у окна","A desk by a window",405,438],
+["😄","Друзья, которым можно похвастаться радостью","Friends you can share good news with",822,162],
+["🏠","Жить там, где тебе нравится","Live somewhere you love",961,141],
+["🫂","Уметь помириться после ссоры","Know how to make up after a fight",701,261],
+["👫","Дружить с братьями и сёстрами, когда вырастешь","Stay close to siblings as adults",778,227],
+["🎹","Играть музыку вместе с другими","Play music with other people",807,321],
+["🧠","Выслушать критику и не киснуть весь день","Take criticism without brooding all day",833,321],
+["🏊","Уверенно плавать","Swim confidently",689,355],
+["🏅","Участвовать в соревнованиях, даже взрослым","Compete in a sport, even as an adult",895,377],
+["🧑‍🏫","Научить других тому, что умеешь","Teach a skill to someone",723,390],
+["🏋️","Тренироваться даже в загруженную неделю","Keep training in busy weeks",775,189],
+["🧹","Самому вести свой дом","Run a household on your own",820,289],
+["📍","Сто мест в списке — и ни одного не посетить","100 places saved, none visited",124,530],
+["👀","Всё время проверять, прочитали ли твоё сообщение","Keep checking if they read your text",163,634],
+["📅","Неделями ждать, пока все освободятся","Wait weeks for everyone to be free",492,548],
+["🙄","Намекать, что ты обиделся","Drop hints that you're upset",547,651],
+["🎙️","Разговаривать заготовленными фразами","Rely on canned conversation starters",344,572],
+["🧭","Слушать советы для совсем чужой жизни","Follow advice meant for a different life",266,664],
+["🗺️","Пробежать по месту, чтобы только сказать «я там был»","Rush through places just to say you've been",679,514],
+["📕","Дочитывать книгу, которая тебе ничего не даёт","Finish a book you get nothing from",679,561],
+["⏪","Из-за десятиминутной ошибки испортить весь день","Let a ten-minute mistake ruin your day",668,667],
+["🧮","Считать, кто кому сколько сделал добра","Keep a tally of favours between friends",778,700],
+["🎨","Держаться за хобби только потому, что получается","Keep an outgrown hobby because you're good at it",810,632],
+["📣","Объяснять свой выбор тем, кто не слушает","Explain yourself to people who won't listen",859,572],
+["📢","Держаться за план только потому, что всем объявил","Stick to a plan only because you announced it",822,674],
+["⏳","Откладывать радость, пока «всего не добьёшься»","Refuse to enjoy life until you've made it",1145,706]
+];
+// «делай лучше так»: дырка -> замена
+const P={24:7,26:10,27:2,28:5};
+const SAY=["Берём!","Трудно, но стоит того.","Силы утекают.","Лучше не надо."];
+const $=id=>document.getElementById(id);
+const map=$("map"),pin=$("pin"),better=$("better"),line=$("line"),areas=[...map.querySelectorAll("button")];
+const quad=c=>(c[4]<486?0:2)+(c[3]<625?0:1);
+let deck=[],cur=-1,game=false,asking=false,timer=null;
+
+// Position inside its own quadrant, clear of the edges, the cross and the quadrant name
+function spot(c){
+  const q=quad(c),w=map.clientWidth/2,h=map.clientHeight/2,edge=28,name=56;
+  const u=(c[3]-(q%2?625:76))/549,v=q<2?(c[4]-94)/392:(c[4]-486)/296;
+  return [(q%2)*w+edge+u*(w-2*edge), q<2?name+v*(h-name-edge):h+edge+v*(h-name-edge)];
+}
+const put=(el,[x,y])=>el.style.transform=`translate(${x}px,${y}px)`;
+function place(){
+  const c=C[cur],a=spot(c),t=!asking&&cur in P?C[P[cur]]:null;
+  put(pin,asking?[map.clientWidth/2,map.clientHeight/2]:a);
+  better.hidden=!t;line.style.display=t?"":"none";
+  if(!t)return;
+  const b=spot(t),d=Math.hypot(b[0]-a[0],b[1]-a[1]),k=20/d;
+  put(better,b);better.textContent=t[0];
+  line.setAttribute("x1",a[0]+(b[0]-a[0])*k);line.setAttribute("y1",a[1]+(b[1]-a[1])*k);
+  line.setAttribute("x2",b[0]-(b[0]-a[0])*k);line.setAttribute("y2",b[1]-(b[1]-a[1])*k);
+}
+function reveal(pick){
+  asking=false;$("next").className="btn";
+  const c=C[cur],q=quad(c);
+  areas.forEach((b,i)=>{b.disabled=true;b.className=i===q?"on":i===pick?"miss":"";});
+  $("status").textContent=(pick===undefined?"":pick===q?"Точно! ":"Почти! ")+(cur in P?"Лучше:\u00a0"+C[P[cur]][1].toLowerCase()+".":SAY[q]);
+  place();
+}
+function next(){
+  if(!deck.length){deck=C.map((_,i)=>i).filter(i=>i!==cur);
+    for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}}
+  cur=deck.pop();const c=C[cur];
+  $("ru").textContent=c[1];$("en").textContent=c[2];pin.textContent=c[0];
+  // every card starts on the cross, then travels to its place
+  asking=true;pin.style.transition="none";place();pin.getBoundingClientRect();pin.style.transition="";
+  if(!game)return reveal();
+  areas.forEach(b=>{b.disabled=false;b.className="";});
+  $("next").className="btn-quiet"; // the map is the main thing until there is an answer
+  $("status").textContent="Куда поставить?";
+}
+function setMode(auto,guess){
+  game=guess;$("auto").setAttribute("aria-pressed",auto);$("game").setAttribute("aria-pressed",guess);
+  clearInterval(timer);timer=auto?setInterval(next,6000):null;
+}
+const on=id=>$(id).getAttribute("aria-pressed")==="true";
+$("next").onclick=()=>{next();setMode(on("auto"),game)};
+$("auto").onclick=()=>{const was=game;setMode(!on("auto"),false);if(was)next()};
+$("game").onclick=()=>{setMode(false,!game);next()};
+areas.forEach((b,i)=>b.onclick=()=>{reveal(i);$("next").focus({preventScroll:true})});
+new ResizeObserver(()=>{pin.style.transition="none";place();pin.getBoundingClientRect();pin.style.transition=""}).observe(map);
+next();
+</script>
+</body>
+</html>
